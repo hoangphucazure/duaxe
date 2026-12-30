@@ -37,9 +37,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <button class="b r2 y2" id="po">Nẹt pô</button><button class="b r y2" id="tb">Turbo</button>
 <button class="b r2 y" id="br">Phanh</button><button class="b r y" id="th">Ga</button>
 <div id="shift"><button id="sd">▼ Mũi</button><i></i><button id="su">▲ Gót</button></div>
-<div id="side"><button id="tilt">Nghiêng để cua: tắt</button><button id="sky">Trời: đêm mưa</button><label>Độ nhạy lái <b id="sv">100%</b><input id="sens" type="range" min="40" max="250" step="10" value="100"></label></div>
+<div id="side"><button id="eng">Tắt máy</button><button id="tilt">Nghiêng để cua: tắt</button><button id="sky">Trời: đêm mưa</button><label>Độ nhạy lái <b id="sv">100%</b><input id="sens" type="range" min="40" max="250" step="10" value="100"></label></div>
 <div id="menu"><h1>Đường đèo vui</h1>
-<p id="msg">Chạy chơi thoải mái, không thắng thua. Bóp côn (phím X), đạp mũi vào số 1, móc gót để lên số, giữ Ga. Bốc đầu: ở số 1 hoặc 2, nhả ga rồi bóp lại thật nhanh.</p>
+<p id="msg">Chạy chơi thoải mái, không thắng thua. Đang chạy, lên số từ 1 đến 5 không cần côn. Phím B tắt/bật máy. Bóp côn (phím X), đạp mũi vào số 1, móc gót để lên số, giữ Ga. Bốc đầu: ở số 1 hoặc 2, nhả ga rồi bóp lại thật nhanh.</p>
 <p>Phím: ↑ ga, ↓ phanh, ← → lái, Q/E đạp mũi/gót, T turbo, giữ N để nẹt pô, L đèn pha, C nằm rạp. Điện thoại nên xoay ngang.</p>
 <button id="go">Nổ máy</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -115,7 +115,7 @@ $('sky').onclick=e=>{sky();e.target.blur()};
 $('sens').oninput=e=>{sens=e.target.value/100;$('sv').textContent=e.target.value+'%'};$('sens').onchange=e=>e.target.blur();
 /* điều khiển */
 const K={},st={s:0,x:1.8,psi:0,v:0,dist:0,g:1,boost:false,fuel:1,pop:0,hi:false,lean:0,run:false,t:0};
-const gear=d=>{if(!K.cl){st.warn=1.5;return}let n=st.g+d;if(n==1&&st.v*3.6>=10)n+=d;n=cl(n,0,5);if(n!=st.g){st.g=n;bang(.35)}};
+const gear=d=>{if(!K.cl&&!(d==1&&st.g!=1&&st.v*3.6>=10)){st.warn=1.5;return}let n=st.g+d;if(n==1&&st.v*3.6>=10)n+=d;n=cl(n,0,5);if(n!=st.g){st.g=n;bang(.35)}};
 $('su').onpointerdown=()=>gear(1);$('sd').onpointerdown=()=>gear(-1);
 let tilt=0,tiltOn=false,got=false;
 const onTilt=e=>{if(e.beta==null)return;got=true;const b=e.beta*Math.PI/180,c=e.gamma*Math.PI/180,a=(screen.orientation?screen.orientation.angle:(window.orientation||0)+360)%360,
@@ -123,11 +123,12 @@ gx=Math.cos(b)*Math.sin(c),x=a==90?Math.sin(b):a==270?-Math.sin(b):a==180?-gx:gx
 $('tilt').onclick=async()=>{const t=$('tilt');tiltOn=!tiltOn;tilt=0;if(!tiltOn){removeEventListener('deviceorientation',onTilt);t.textContent='Nghiêng để cua: tắt';return}
 try{const D=window.DeviceOrientationEvent;if(D.requestPermission&&await D.requestPermission()!='granted')throw 0;got=false;addEventListener('deviceorientation',onTilt);t.textContent='Nghiêng để cua: bật';
 setTimeout(()=>{if(tiltOn&&!got)t.textContent='Không nhận được cảm biến, dùng nút ← →'},1500)}catch(e){tiltOn=false;t.textContent='Cảm biến bị chặn, dùng nút ← →'}};
-const turbo=()=>{st.boost=!st.boost&&st.fuel>.15;$('tb').classList.toggle('on',st.boost)},beam=()=>{st.hi=!st.hi;$('hi').classList.toggle('on',st.hi)};
+const engine=()=>{st.dead=!st.dead;$('eng').textContent=st.dead?'Bật máy':'Tắt máy';if(st.dead){st.boost=false;$('tb').classList.remove('on')}};$('eng').onclick=engine;
+const turbo=()=>{st.boost=!st.dead&&!st.boost&&st.fuel>.15;$('tb').classList.toggle('on',st.boost)},beam=()=>{st.hi=!st.hi;$('hi').classList.toggle('on',st.hi)};
 for(const id of['lf','rt','br','th','po','cl']){const e=$(id),set=v=>{K[id]=v;e.classList.toggle('on',v)};e.onpointerdown=ev=>{e.setPointerCapture(ev.pointerId);set(true)};e.onpointerup=e.onpointercancel=e.onlostpointercapture=()=>set(false)}
 $('tb').onpointerdown=turbo;$('hi').onpointerdown=beam;
 const map={ArrowLeft:'lf',KeyA:'lf',ArrowRight:'rt',KeyD:'rt',ArrowUp:'th',KeyW:'th',ArrowDown:'br',KeyS:'br',Space:'br',KeyC:'cr',KeyX:'cl',KeyN:'po'};
-onkeydown=e=>{if(map[e.code]){K[map[e.code]]=true;e.preventDefault()}if(e.repeat)return;if(e.code=='KeyT')turbo();if(e.code=='KeyM')sky();if(e.code=='KeyE')gear(1);if(e.code=='KeyQ')gear(-1);if(e.code=='KeyL')beam()};
+onkeydown=e=>{if(map[e.code]){K[map[e.code]]=true;e.preventDefault()}if(e.repeat)return;if(e.code=='KeyT')turbo();if(e.code=='KeyB')engine();if(e.code=='KeyM')sky();if(e.code=='KeyE')gear(1);if(e.code=='KeyQ')gear(-1);if(e.code=='KeyL')beam()};
 onkeyup=e=>{K[map[e.code]]=false};onblur=()=>{for(const k in K)K[k]=false};
 /* âm thanh */
 let ac,eg,noise,ng,oscs=[],lp,ig;function sound(){if(ac){ac.resume();return}try{ac=new AudioContext();
@@ -137,7 +138,7 @@ oscs=[[1,'sawtooth',.7],[.5,'sawtooth',.5],[2.01,'sawtooth',.25],[.25,'square',.
 const bf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=bf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1;noise=bf;
 const loop=(type,freq,vol)=>{const n=ac.createBufferSource(),f=ac.createBiquadFilter(),a=ac.createGain();n.buffer=bf;n.loop=true;f.type=type;f.frequency.value=freq;a.gain.value=vol;n.connect(f).connect(a).connect(ac.destination);n.start();return[f,a]};
 ng=loop('lowpass',2500,day?0:.035)[1];ig=loop('bandpass',900,0)}catch(e){}}
-$('go').onclick=()=>{Object.assign(st,{s:0,x:1.8,psi:0,v:0,dist:0,g:1,fuel:1,boost:false,run:true,t:0});$('tb').classList.remove('on');grid();$('menu').style.display='none';sound()};
+$('go').onclick=()=>{Object.assign(st,{s:0,x:1.8,psi:0,v:0,dist:0,g:1,fuel:1,boost:false,run:true,t:0,dead:false});$('eng').textContent='Tắt máy';$('tb').classList.remove('on');grid();$('menu').style.display='none';sound()};
 
 /* tay lái + đồng hồ */
 const hc=$('h'),g=hc.getContext('2d');let W,H,rpm=0;
@@ -174,7 +175,7 @@ g.translate(228,-64);g.rotate(tw*.14);g.translate(-228,64+tw*11);g.shadowColor='
 g.drawImage(handImg.c,handImg.X,handImg.Y,handImg.w,handImg.h);g.restore()}
 function bike(){g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,W,H);const u=Math.min(W/800,H/420),w=st.w||0,tw=st.tw||0;
 g.translate(W/2,H+((K.cr?18:0)-w*55)*u+(st.v?R()*1.5:0));g.scale(u*(1+w*.08),u*(1+w*.08));g.rotate((K.rt?.04:0)-(K.lf?.04:0));g.lineCap=g.lineJoin='round';g.textAlign='center';
-if((K.po||st.boost)&&R()>.4)for(let i=0;i<8;i++)disc(250+R()*60,-20-R()*50,4+R()*16,i%2?'#ff7a1aaa':'#ffd34daa');
+if(((K.po&&!st.dead)||st.boost)&&R()>.4)for(let i=0;i<8;i++)disc(250+R()*60,-20-R()*50,4+R()*16,i%2?'#ff7a1aaa':'#ffd34daa');
 for(const d of[-1,1]){path([[d*110,-50],[d*185,-66]],30,'#1a1c20');rr(d*165-24,-92,48,50,10,grad(-92,-42,'#3a3d43','#17181b','#0b0c0e'));path([[d*172,-90],[d*232,-100]],9,'#24262b');rr(d*165-10,-80,20,9,3,'#55585f');rr(d*165-10,-64,20,9,3,d>0?'#8b2f2a':'#55585f')}
 shape('M-168 -108 Q-120 -168 0 -172 Q120 -168 168 -108 L128 -78 L112 -20 L40 30 L-40 30 L-112 -20 L-128 -78 Z',grad(-172,30,'#4a6cf0','#1735b8','#07124a'));
 shape('M-140 -112 Q-70 -160 0 -162 Q70 -160 140 -112 Q70 -148 0 -148 Q-70 -148 -140 -112 Z','#ffffff30');
@@ -189,9 +190,10 @@ disc(82,-27,9,'#33363c');disc(82,-27,6,'#111');txt('SELECT',52,-24,7,'#99a');
 hand(-1,0);hand(1,tw);const cv=st.cv||0;path([[-168,-92],[-215,-98+cv*14],[-285,-92+cv*24]],8,'#9aa0aa');path([[-215,-99+cv*14],[-283,-93+cv*24]],2,'#e6e9ee')}
 let last=0,shown='';
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.05);last=now;
-const m5=[60,0,110,180,290,400][st.g],max=Math.min(400,m5*(st.boost?1.35:1))/3.6,acc=[13,0,12,10,8,7][st.g]*(st.boost?1.8:1),low=[0,0,30,70,130,220][st.g]/3.6,drive=st.g!=1&&!K.cl;st.cv=(st.cv||0)+((K.cl?1:0)-(st.cv||0))*14*dt;if(st.pcl&&!K.cl&&K.th&&(st.g==0||st.g==2))st.wt=1.4;st.pcl=!!K.cl;
+const m5=[60,0,110,180,290,400][st.g],max=Math.min(400,m5*(st.boost?1.35:1))/3.6,acc=[13,0,12,10,8,7][st.g]*(st.boost?1.8:1),low=[0,0,30,70,130,220][st.g]/3.6,drive=st.g!=1&&!K.cl&&!st.dead,free=false;st.cv=(st.cv||0)+((K.cl?1:0)-(st.cv||0))*14*dt;if(st.pcl&&!K.cl&&K.th&&(st.g==0||st.g==2))st.wt=1.4;st.pcl=!!K.cl;
 st.fuel=cl(st.fuel+(st.boost?-.2:.07)*dt,0,1);if(st.boost&&!st.fuel)turbo();
 st.pop-=dt;if(st.run){st.t+=dt;let a=-.25-st.v*st.v*.00012;
+if(!K.th||st.dead)a-=st.v*st.v*.0008+(drive?[1.8,0,1.3,1,.75,.55][st.g]*(.4+Math.min(1,st.v*3.6/m5)):0);
 if(K.th&&drive&&st.v<max)a+=acc*(st.v<low?.35:1);if(drive&&st.v>max)a-=4;if(K.br)a-=8;if(K.cr&&K.th&&drive)a+=.4;race(dt);
 st.v=Math.max(0,st.v+a*dt);const dir=cl((K.rt?1:0)-(K.lf?1:0)+tilt,-1,1),k=curv(st.s),m=Math.min(1,st.v/4);
 st.dist+=st.v*dt;st.psi+=(dir*.8*sens*m-k*Math.min(st.v,35)*.4)*dt;if(!dir)st.psi*=1-1.6*dt;st.psi=cl(st.psi,-.5,.5);
@@ -202,8 +204,8 @@ if(!K.th)st.off=st.th?0:(st.off??9)+dt;
 if(K.th&&!st.th&&(st.g==0||st.g==2)&&(st.off??9)<.45&&st.run)st.wt=1.4;st.th=!!K.th;
 st.wt=(K.th&&!K.br&&!K.cl&&(st.g==0||st.g==2))?Math.max(0,(st.wt||0)-dt):0;
 st.w=(st.w||0)+((st.wt>0?1:0)-(st.w||0))*(st.wt>0?4:7)*dt;st.tw=(st.tw||0)+((K.th?1:0)-(st.tw||0))*10*dt;
-rpm+=((K.po?.85+R()*.04:!drive?(K.th?.9:.08):cl(st.v/max+(K.th?.15:0),.08,1))-rpm)*8*dt;
-if(ac&&st.run){const t=ac.currentTime,f=36+rpm*330,on=K.th||K.po;for(const[o,m]of oscs)o.frequency.setTargetAtTime(f*m,t,.03);lp.frequency.setTargetAtTime(350+rpm*(on?3200:1200),t,.05);eg.gain.setTargetAtTime(on?.2+rpm*.08:.09,t,.06);ig[0].frequency.setTargetAtTime(500+rpm*2500,t,.05);ig[1].gain.setTargetAtTime(on?rpm*.09:.008,t,.08)}
+rpm+=((st.dead?0:free?.09:K.po?.85+R()*.04:!drive?(K.th?.9:.08):cl(st.v/max+(K.th?.15:0),.08,1))-rpm)*8*dt;
+if(ac&&st.run){const t=ac.currentTime,f=36+rpm*330,on=(K.th||K.po)&&!free&&!st.dead;for(const[o,m]of oscs)o.frequency.setTargetAtTime(f*m,t,.03);lp.frequency.setTargetAtTime(350+rpm*(on?3200:1200),t,.05);eg.gain.setTargetAtTime(st.dead?0:on?.2+rpm*.08:.09,t,.06);ig[0].frequency.setTargetAtTime(500+rpm*2500,t,.05);ig[1].gain.setTargetAtTime(st.dead?0:on?rpm*.09:.008,t,.08)}
 const fov=st.boost?82:68;if(Math.abs(cam.fov-fov)>.1){cam.fov+=(fov-cam.fov)*5*dt;cam.updateProjectionMatrix()}
 for(const r of racers){const q=at(r.s,r.x);r.q.position.set(q.x,r.fly?r.fly.y:0,q.z);r.q.rotation.set(r.fly?r.fly.t*7:0,-q.h,r.fly?r.fly.t*5:0,'YXZ');r.f.scale.setScalar(R()<.25?.4+R()*.8:.01)}
 const p=at(st.s,st.x);cam.position.set(p.x,(K.cr?1.05:1.4)+(Math.abs(st.x)>3.7&&st.v>1?(R()-.5)*.05:0)+Math.sin(st.s*3)*.006,p.z);cam.position.y+=(st.w||0)*.4;cam.rotation.set(-.06+(st.w||0)*.2,-(p.h+st.psi),-st.lean);
