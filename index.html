@@ -32,14 +32,14 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 </style></head><body>
 <canvas id="c"></canvas><canvas id="h"></canvas>
 <div id="top"></div><div id="gear"></div>
-<button class="b l y2" id="hi">Pha</button>
+<button class="b l y2" id="hi">Pha</button><button class="b l2 y2" id="cl">Côn</button>
 <button class="b l y" id="lf">←</button><button class="b l2 y" id="rt">→</button>
 <button class="b r2 y2" id="po">Nẹt pô</button><button class="b r y2" id="tb">Turbo</button>
 <button class="b r2 y" id="br">Phanh</button><button class="b r y" id="th">Ga</button>
 <div id="shift"><button id="sd">▼ Mũi</button><i></i><button id="su">▲ Gót</button></div>
 <div id="side"><button id="tilt">Nghiêng để cua: tắt</button><button id="sky">Trời: đêm mưa</button><label>Độ nhạy lái <b id="sv">100%</b><input id="sens" type="range" min="40" max="250" step="10" value="100"></label></div>
 <div id="menu"><h1>Đường đèo vui</h1>
-<p id="msg">Chạy chơi thoải mái, không thắng thua. Đạp mũi vào số 1, móc gót để lên số, giữ Ga. Bốc đầu: ở số 1 hoặc 2, nhả ga rồi bóp lại thật nhanh.</p>
+<p id="msg">Chạy chơi thoải mái, không thắng thua. Bóp côn (phím X), đạp mũi vào số 1, móc gót để lên số, giữ Ga. Bốc đầu: ở số 1 hoặc 2, nhả ga rồi bóp lại thật nhanh.</p>
 <p>Phím: ↑ ga, ↓ phanh, ← → lái, Q/E đạp mũi/gót, T turbo, giữ N để nẹt pô, L đèn pha, C nằm rạp. Điện thoại nên xoay ngang.</p>
 <button id="go">Nổ máy</button></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -104,7 +104,7 @@ function race(dt){for(const r of racers){r.hit-=dt;const f=r.fly;if(f){f.t+=dt;r
 if(f.t>3){r.fly=null;r.s=st.s+150+R()*150;r.x=1.4;r.v=15+R()*10}continue}r.s+=r.v*dt;r.p+=dt;let x=1.4+Math.sin(r.p*.9)*1.8;const d=st.s-r.s;
 if(d>0&&d<16&&Math.abs(x-st.x)<1.3)x=st.x+(st.x>1?-1.6:1.6);r.x+=(x-r.x)*2.5*dt;
 if(r.s<st.s-35){r.s=st.s+90+R()*180;r.v=15+R()*10}if(r.s>st.s+280){r.s=st.s-30;r.v=30+R()*12}
-if(r.hit<=0&&Math.abs(st.s-r.s)<1.6&&Math.abs(r.x-st.x)<.75){const side=r.x>=st.x?1:-1;r.hit=1.5;crash();
+if(r.hit<=0&&Math.abs(st.s-r.s)<1.6&&Math.abs(r.x-st.x)<.75){const side=r.x>=st.x?1:-1;r.hit=1.5;
 if(st.v>r.v){r.fly={t:0,y:.4,vy:5+R()*3,vx:side*(3+R()*3),vs:st.v*1.1};st.v*=.92}else{r.x=st.x+side*1.2;st.psi-=side*.05}}}}
 function bang(v){if(!ac||v<=0)return;const t=ac.currentTime,n=ac.createBufferSource(),f=ac.createBiquadFilter(),a=ac.createGain();n.buffer=noise;f.type='lowpass';f.frequency.value=600+R()*900;a.gain.setValueAtTime(v,t);a.gain.exponentialRampToValueAtTime(.001,t+.11);n.connect(f).connect(a).connect(ac.destination);n.start(t,R());n.stop(t+.12)}
 /* trời sáng / đêm */
@@ -115,7 +115,7 @@ $('sky').onclick=e=>{sky();e.target.blur()};
 $('sens').oninput=e=>{sens=e.target.value/100;$('sv').textContent=e.target.value+'%'};$('sens').onchange=e=>e.target.blur();
 /* điều khiển */
 const K={},st={s:0,x:1.8,psi:0,v:0,dist:0,g:1,boost:false,fuel:1,pop:0,hi:false,lean:0,run:false,t:0};
-const gear=d=>{let n=st.g+d;if(n==1&&st.v*3.6>=10)n+=d;n=cl(n,0,5);if(n!=st.g){st.g=n;bang(.35)}};
+const gear=d=>{if(!K.cl){st.warn=1.5;return}let n=st.g+d;if(n==1&&st.v*3.6>=10)n+=d;n=cl(n,0,5);if(n!=st.g){st.g=n;bang(.35)}};
 $('su').onpointerdown=()=>gear(1);$('sd').onpointerdown=()=>gear(-1);
 let tilt=0,tiltOn=false,got=false;
 const onTilt=e=>{if(e.beta==null)return;got=true;const b=e.beta*Math.PI/180,c=e.gamma*Math.PI/180,a=(screen.orientation?screen.orientation.angle:(window.orientation||0)+360)%360,
@@ -124,14 +124,19 @@ $('tilt').onclick=async()=>{const t=$('tilt');tiltOn=!tiltOn;tilt=0;if(!tiltOn){
 try{const D=window.DeviceOrientationEvent;if(D.requestPermission&&await D.requestPermission()!='granted')throw 0;got=false;addEventListener('deviceorientation',onTilt);t.textContent='Nghiêng để cua: bật';
 setTimeout(()=>{if(tiltOn&&!got)t.textContent='Không nhận được cảm biến, dùng nút ← →'},1500)}catch(e){tiltOn=false;t.textContent='Cảm biến bị chặn, dùng nút ← →'}};
 const turbo=()=>{st.boost=!st.boost&&st.fuel>.15;$('tb').classList.toggle('on',st.boost)},beam=()=>{st.hi=!st.hi;$('hi').classList.toggle('on',st.hi)};
-for(const id of['lf','rt','br','th','po']){const e=$(id),set=v=>{K[id]=v;e.classList.toggle('on',v)};e.onpointerdown=ev=>{e.setPointerCapture(ev.pointerId);set(true)};e.onpointerup=e.onpointercancel=e.onlostpointercapture=()=>set(false)}
+for(const id of['lf','rt','br','th','po','cl']){const e=$(id),set=v=>{K[id]=v;e.classList.toggle('on',v)};e.onpointerdown=ev=>{e.setPointerCapture(ev.pointerId);set(true)};e.onpointerup=e.onpointercancel=e.onlostpointercapture=()=>set(false)}
 $('tb').onpointerdown=turbo;$('hi').onpointerdown=beam;
-const map={ArrowLeft:'lf',KeyA:'lf',ArrowRight:'rt',KeyD:'rt',ArrowUp:'th',KeyW:'th',ArrowDown:'br',KeyS:'br',Space:'br',KeyC:'cr',KeyN:'po'};
+const map={ArrowLeft:'lf',KeyA:'lf',ArrowRight:'rt',KeyD:'rt',ArrowUp:'th',KeyW:'th',ArrowDown:'br',KeyS:'br',Space:'br',KeyC:'cr',KeyX:'cl',KeyN:'po'};
 onkeydown=e=>{if(map[e.code]){K[map[e.code]]=true;e.preventDefault()}if(e.repeat)return;if(e.code=='KeyT')turbo();if(e.code=='KeyM')sky();if(e.code=='KeyE')gear(1);if(e.code=='KeyQ')gear(-1);if(e.code=='KeyL')beam()};
 onkeyup=e=>{K[map[e.code]]=false};onblur=()=>{for(const k in K)K[k]=false};
 /* âm thanh */
-let ac,osc,eg,noise,ng;function sound(){if(ac){ac.resume();return}try{ac=new AudioContext();osc=ac.createOscillator();osc.type='sawtooth';const f=ac.createBiquadFilter();f.frequency.value=420;eg=ac.createGain();osc.connect(f).connect(eg).connect(ac.destination);osc.start();
-const b=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1;noise=b;const n=ac.createBufferSource(),nf=ac.createBiquadFilter();ng=ac.createGain();n.buffer=b;n.loop=true;nf.frequency.value=2500;ng.gain.value=day?0:.035;n.connect(nf).connect(ng).connect(ac.destination);n.start()}catch(e){}}
+let ac,eg,noise,ng,oscs=[],lp,ig;function sound(){if(ac){ac.resume();return}try{ac=new AudioContext();
+const ws=ac.createWaveShaper(),cur=new Float32Array(1024);for(let i=0;i<1024;i++)cur[i]=Math.tanh((i/511.5-1)*3.5);ws.curve=cur;
+lp=ac.createBiquadFilter();lp.type='lowpass';lp.Q.value=2.5;eg=ac.createGain();eg.gain.value=0;const mix=ac.createGain();mix.gain.value=.5;mix.connect(ws).connect(lp).connect(eg).connect(ac.destination);
+oscs=[[1,'sawtooth',.7],[.5,'sawtooth',.5],[2.01,'sawtooth',.25],[.25,'square',.2]].map(([m,t,v])=>{const o=ac.createOscillator(),a=ac.createGain();o.type=t;a.gain.value=v;o.connect(a).connect(mix);o.start();return[o,m]});
+const bf=ac.createBuffer(1,ac.sampleRate*2,ac.sampleRate),d=bf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=R()*2-1;noise=bf;
+const loop=(type,freq,vol)=>{const n=ac.createBufferSource(),f=ac.createBiquadFilter(),a=ac.createGain();n.buffer=bf;n.loop=true;f.type=type;f.frequency.value=freq;a.gain.value=vol;n.connect(f).connect(a).connect(ac.destination);n.start();return[f,a]};
+ng=loop('lowpass',2500,day?0:.035)[1];ig=loop('bandpass',900,0)}catch(e){}}
 $('go').onclick=()=>{Object.assign(st,{s:0,x:1.8,psi:0,v:0,dist:0,g:1,fuel:1,boost:false,run:true,t:0});$('tb').classList.remove('on');grid();$('menu').style.display='none';sound()};
 
 /* tay lái + đồng hồ */
@@ -143,15 +148,30 @@ function rr(x,y,w,h,r,c){g.fillStyle=c;g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w
 function shape(d,c){g.fillStyle=c;g.fill(new Path2D(d))}
 function grad(y0,y1,a,b,c){const q=g.createLinearGradient(0,y0,0,y1);q.addColorStop(0,a);q.addColorStop(.5,b);q.addColorStop(1,c);return q}
 function txt(t,x,y,px,c){g.fillStyle=c;g.font='bold '+px+'px sans-serif';g.fillText(t,x,y)}
-function limb(p,w){path(p,w+2,'#7a4532');path(p,w,'#c98d6e');path(p.map(q=>[q[0],q[1]-w*.14]),w*.55,'#e0a886');path(p.map(q=>[q[0],q[1]-w*.24]),w*.18,'#efc1a2')}
+const handImg=(()=>{const S=3,X=168,Y=-104,w=170,h=214,c=document.createElement('canvas');c.width=w*S;c.height=h*S;const x=c.getContext('2d'),W2=c.width,H2=c.height,im=x.createImageData(W2,H2),Z=new Float32Array(W2*H2),M=new Uint8Array(W2*H2),AO=new Float32Array(W2*H2);
+/* x1,y1,x2,y2,r1,r2,z,chất liệu(0 da,1 áo) */
+const C=[[300,135,273,32,35,24,0,1],[272,36,262,4,23,17,4,0],[262,4,247,-24,18,23,7,0],
+[252,-8,213,-55,13,10,9,0],[258,-10,230,-61,13,10.5,11,0],[265,-10,249,-60,13,10,10,0],[270,-10,267,-52,12,8.5,7,0],
+[213,-55,207,-77,10,7.5,9,0],[230,-61,226,-85,10.5,7.5,11,0],[249,-60,247,-82,10,7,9,0],[267,-52,268,-70,8.5,6,6,0],
+[207,-77,206,-88,7.5,5,3,0],[226,-85,226,-95,7.5,5,5,0],[247,-82,248,-92,7,5,3,0],[268,-70,270,-80,6,4.5,1,0],
+[252,-6,215,-30,17,10,0,0],[215,-30,192,-50,10,6.5,-1,0]];
+for(let j=0;j<H2;j++)for(let i=0;i<W2;i++){const px=X+i/S,py=Y+j/S;let a=-99,b=-99,m=0,sum=0;
+for(const[x1,y1,x2,y2,r1,r2,z,mt]of C){const dx=x2-x1,dy=y2-y1,t=cl(((px-x1)*dx+(py-y1)*dy)/(dx*dx+dy*dy),0,1),r=r1+(r2-r1)*t,d=Math.hypot(px-x1-dx*t,py-y1-dy*t);if(d>=r)continue;const v=z+Math.sqrt(r*r-d*d)*.85;sum+=Math.exp(v/1.6);if(v>a){b=a;a=v;m=mt}else if(v>b)b=v}
+const k=j*W2+i;if(sum){Z[k]=1.6*Math.log(sum);M[k]=m+1;AO[k]=b>-99?Math.max(0,1-(a-b)/3.5):0}}
+const blob=(px,py,bx,by,rx,ry)=>Math.exp(-(((px-bx)/rx)**2+((py-by)/ry)**2));
+for(let j=1;j<H2-1;j++)for(let i=1;i<W2-1;i++){const k=j*W2+i;if(!M[k])continue;const px=X+i/S,py=Y+j/S,zx=((Z[k+1]||0)-(Z[k-1]||0))*S/2,zy=((Z[k+W2]||0)-(Z[k-W2]||0))*S/2,n=Math.hypot(zx,zy,1),nx=-zx/n,ny=-zy/n,nz=1/n,
+dif=Math.max(0,nx*-.35+ny*-.6+nz*.72),grain=(R()-.5)*9+Math.sin(px*.9+Math.sin(py*.5)*2)*Math.sin(py*.7)*3;let col;
+if(M[k]==2){const f=Math.sin(py*.22+px*.06)*5;col=[30+f,35+f,48+f].map(v=>v*(.45+dif*.85)+grain*.6)}else{
+let red=blob(px,py,213,-55,8,6)+blob(px,py,230,-61,8,6)+blob(px,py,249,-60,8,6)+blob(px,py,267,-52,7,5),crease=0;
+for(const[cx,cy]of[[207,-76],[226,-84],[247,-81],[267,-69]])crease+=blob(px,py,cx,cy,6,.9)+blob(px,py,cx,cy+3.5,5,.7);
+const light=.34+dif*.82,rim=(1-nz)*(1-nz),spec=Math.pow(dif,18)*26;
+col=[(188+red*8)*light+rim*34+spec,(132-red*14)*light+rim*4+spec,(103-red*12)*light+spec].map(v=>v*(1-crease*.22)*(1-AO[k]*.3)+grain)}
+im.data.set([col[0],col[1],col[2],255],k*4)}
+x.putImageData(im,0,0);return{c,X,Y,w,h}})();
 function hand(d,tw){g.save();g.scale(d,1);
-path([[180,-66],[286,-60]],30,'#121316');for(let x=190;x<285;x+=9)path([[x,-78+tw*5],[x+3,-52+tw*5]],2,'#33363c');
-g.translate(228,-64);g.rotate(tw*.16);g.translate(-228,64+tw*13);
-limb([[292,110],[262,15]],66);path([[300,140],[278,60]],78,'#1b2230');
-limb([[262,15],[240,-44]],50);
-limb([[250,-12],[198,-38],[192,-54]],23);
-for(const[x,l]of[[204,0],[224,4],[244,2],[263,-4]]){limb([[x+12,-38],[x,-72-l],[x-6,-55-l]],17);path([[x-4,-70-l],[x+6,-68-l]],1.5,'#8a5340');g.fillStyle='#e9b9a8';g.beginPath();g.ellipse(x-6,-54-l,4,6,.4,0,7);g.fill()}
-g.restore()}
+path([[180,-66],[290,-60]],28,'#0c0d0f');for(let x=184;x<290;x+=7)path([[x,-77+tw*5],[x+2,-54+tw*5]],1.5,'#2c2f35');
+g.translate(228,-64);g.rotate(tw*.14);g.translate(-228,64+tw*11);g.shadowColor='#000a';g.shadowBlur=14;g.shadowOffsetY=8;
+g.drawImage(handImg.c,handImg.X,handImg.Y,handImg.w,handImg.h);g.restore()}
 function bike(){g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,W,H);const u=Math.min(W/800,H/420),w=st.w||0,tw=st.tw||0;
 g.translate(W/2,H+((K.cr?18:0)-w*55)*u+(st.v?R()*1.5:0));g.scale(u*(1+w*.08),u*(1+w*.08));g.rotate((K.rt?.04:0)-(K.lf?.04:0));g.lineCap=g.lineJoin='round';g.textAlign='center';
 if((K.po||st.boost)&&R()>.4)for(let i=0;i<8;i++)disc(250+R()*60,-20-R()*50,4+R()*16,i%2?'#ff7a1aaa':'#ffd34daa');
@@ -166,17 +186,12 @@ rr(10,-104,98,62,9,'#777d86');rr(13,-101,92,56,7,grad(-101,-45,'#dde6e2','#c3d0c
 txt(st.v*3.6|0,68,-70,32,'#14201c');txt('km/h',90,-60,7,'#14201c');txt(['1','N',2,3,4,5][st.g],27,-52,20,'#14201c');txt('TRIP '+(st.dist/1000).toFixed(1),74,-49,8,'#14201c');for(let i=0;i<6;i++)rr(18,-70-i*5,8,3.5,1,i<st.fuel*6?'#14201c':'#8fa09a');
 rr(4,-132,104,19,9,'#08090a');[['⇦⇨',20,'#35e06a',K.lf||K.rt],['⚙',41,'#ffb020',st.boost],['N',60,'#35e06a',st.g==1],['♨',78,'#ff4438',rpm>.92],['≡D',96,'#4aa3ff',st.hi]].forEach(([t,x,c,on])=>txt(t,x,-118,12,on?c:'#3b3f45'));
 disc(82,-27,9,'#33363c');disc(82,-27,6,'#111');txt('SELECT',52,-24,7,'#99a');
-hand(-1,0);hand(1,tw)}
-function crash(){if(!ac)return;const t=ac.currentTime,o=ac.createOscillator(),a=ac.createGain(),n=ac.createBufferSource(),f=ac.createBiquadFilter(),b=ac.createGain();
-o.frequency.setValueAtTime(110,t);o.frequency.exponentialRampToValueAtTime(35,t+.35);a.gain.setValueAtTime(.8,t);a.gain.exponentialRampToValueAtTime(.001,t+.4);o.connect(a).connect(ac.destination);o.start(t);o.stop(t+.42);
-n.buffer=noise;f.type='bandpass';f.frequency.value=900;b.gain.setValueAtTime(.9,t);b.gain.exponentialRampToValueAtTime(.001,t+.7);n.connect(f).connect(b).connect(ac.destination);n.start(t,R());n.stop(t+.72)}
-
+hand(-1,0);hand(1,tw);const cv=st.cv||0;path([[-168,-92],[-215,-98+cv*14],[-285,-92+cv*24]],8,'#9aa0aa');path([[-215,-99+cv*14],[-283,-93+cv*24]],2,'#e6e9ee')}
 let last=0,shown='';
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.05);last=now;
-const m5=[60,0,110,180,290,400][st.g],max=Math.min(400,m5*(st.boost?1.35:1))/3.6,acc=[13,0,12,10,8,7][st.g]*(st.boost?1.8:1),low=[0,0,30,70,130,220][st.g]/3.6,drive=st.g!=1;
+const m5=[60,0,110,180,290,400][st.g],max=Math.min(400,m5*(st.boost?1.35:1))/3.6,acc=[13,0,12,10,8,7][st.g]*(st.boost?1.8:1),low=[0,0,30,70,130,220][st.g]/3.6,drive=st.g!=1&&!K.cl;st.cv=(st.cv||0)+((K.cl?1:0)-(st.cv||0))*14*dt;if(st.pcl&&!K.cl&&K.th&&(st.g==0||st.g==2))st.wt=1.4;st.pcl=!!K.cl;
 st.fuel=cl(st.fuel+(st.boost?-.2:.07)*dt,0,1);if(st.boost&&!st.fuel)turbo();
-st.pop-=dt;if(K.po&&st.pop<0){bang(.6+R()*.4);st.pop=.06+R()*.13}
-if(st.run){st.t+=dt;let a=-.25-st.v*st.v*.00012;
+st.pop-=dt;if(st.run){st.t+=dt;let a=-.25-st.v*st.v*.00012;
 if(K.th&&drive&&st.v<max)a+=acc*(st.v<low?.35:1);if(drive&&st.v>max)a-=4;if(K.br)a-=8;if(K.cr&&K.th&&drive)a+=.4;race(dt);
 st.v=Math.max(0,st.v+a*dt);const dir=cl((K.rt?1:0)-(K.lf?1:0)+tilt,-1,1),k=curv(st.s),m=Math.min(1,st.v/4);
 st.dist+=st.v*dt;st.psi+=(dir*.8*sens*m-k*Math.min(st.v,35)*.4)*dt;if(!dir)st.psi*=1-1.6*dt;st.psi=cl(st.psi,-.5,.5);
@@ -185,17 +200,17 @@ const off=Math.abs(st.x)>3.7;st.x=cl(st.x,-6,6);if(off&&st.v>17)st.v-=5*dt;
 if(st.s>=4200){st.s=60;grid();for(const q of racers)q.s+=60}}
 if(!K.th)st.off=st.th?0:(st.off??9)+dt;
 if(K.th&&!st.th&&(st.g==0||st.g==2)&&(st.off??9)<.45&&st.run)st.wt=1.4;st.th=!!K.th;
-st.wt=(K.th&&!K.br&&(st.g==0||st.g==2))?Math.max(0,(st.wt||0)-dt):0;
+st.wt=(K.th&&!K.br&&!K.cl&&(st.g==0||st.g==2))?Math.max(0,(st.wt||0)-dt):0;
 st.w=(st.w||0)+((st.wt>0?1:0)-(st.w||0))*(st.wt>0?4:7)*dt;st.tw=(st.tw||0)+((K.th?1:0)-(st.tw||0))*10*dt;
-rpm+=((K.po?.7+R()*.3:!drive?(K.th?.9:.08):cl(st.v/max+(K.th?.15:0),.08,1))-rpm)*8*dt;
-if(ac&&st.run){osc.frequency.value=38+rpm*125;eg.gain.value=K.po?.2:K.th?.11:.05}
+rpm+=((K.po?.85+R()*.04:!drive?(K.th?.9:.08):cl(st.v/max+(K.th?.15:0),.08,1))-rpm)*8*dt;
+if(ac&&st.run){const t=ac.currentTime,f=36+rpm*330,on=K.th||K.po;for(const[o,m]of oscs)o.frequency.setTargetAtTime(f*m,t,.03);lp.frequency.setTargetAtTime(350+rpm*(on?3200:1200),t,.05);eg.gain.setTargetAtTime(on?.2+rpm*.08:.09,t,.06);ig[0].frequency.setTargetAtTime(500+rpm*2500,t,.05);ig[1].gain.setTargetAtTime(on?rpm*.09:.008,t,.08)}
 const fov=st.boost?82:68;if(Math.abs(cam.fov-fov)>.1){cam.fov+=(fov-cam.fov)*5*dt;cam.updateProjectionMatrix()}
 for(const r of racers){const q=at(r.s,r.x);r.q.position.set(q.x,r.fly?r.fly.y:0,q.z);r.q.rotation.set(r.fly?r.fly.t*7:0,-q.h,r.fly?r.fly.t*5:0,'YXZ');r.f.scale.setScalar(R()<.25?.4+R()*.8:.01)}
 const p=at(st.s,st.x);cam.position.set(p.x,(K.cr?1.05:1.4)+(Math.abs(st.x)>3.7&&st.v>1?(R()-.5)*.05:0)+Math.sin(st.s*3)*.006,p.z);cam.position.y+=(st.w||0)*.4;cam.rotation.set(-.06+(st.w||0)*.2,-(p.h+st.psi),-st.lean);
 lamp.distance=st.hi?130:60;lamp.intensity=day?0:st.hi?2.8:2;lamp.target.position.y=st.hi?-.9:-1.9;
 for(let i=0;i<rn;i++){const j=i*6;rp[j+1]-=12*dt;rp[j+4]-=12*dt;rp[j+2]+=st.v*dt;rp[j+5]+=st.v*dt+st.v*dt*0;if(rp[j+1]<-3||rp[j+2]>0)drop(i,R()*4+2)}
 rg.attributes.position.needsUpdate=true;
-const hud=`Đã chạy <b>${(st.dist/1000).toFixed(2)} km</b>`;$('top').innerHTML=hud;
+st.warn=(st.warn||0)-dt;const hud=st.warn>0?'Bóp côn rồi mới sang số':`Đã chạy <b>${(st.dist/1000).toFixed(2)} km</b>`;$('top').innerHTML=hud;
 const gs=['1','N',2,3,4,5].map((n,i)=>`<i class="${i==st.g?'on':''}">${n}</i>`).join('')+` Turbo ${st.fuel*100|0}%`;if(gs!=shown)$('gear').innerHTML=shown=gs;
 bike();ren.render(sc,cam)}
 requestAnimationFrame(frame);
