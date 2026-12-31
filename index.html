@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="vi"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Đường đèo vui</title>
+<title>Đua xe không</title>
 <meta name="claude:search" content="Game giả lập lái xe máy góc nhìn người lái có thế giới mở chạy tự do và các cung đường: đèo mưa, phố biển neon, cầu vượt đảo, đầm lầy, hoang mạc. Vào số tay, bật đèn pha, đổi trời sáng hoặc đêm mưa, chạy chơi cùng racing boy, không thắng thua. Night motorbike riding simulator in 3D.">
 <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;700&display=swap" rel="stylesheet">
 <style>
@@ -146,6 +146,7 @@ for(let k=0;k<n;k++){const t=k/n;o.push([0,1].map(q=>.5*(2*b[q]+(d[q]-a[q])*t+(2
 function openWorld(){walls=[];lots=[];
 const peak=[[0,-230],[90,-300]];for(let i=0;i<=28;i++){const a=1.57+i*.4,r=330-i*11;peak.push([200+Math.cos(a)*r,-650+Math.sin(a)*r])}
 roads=[[[-900,430],[-500,400],[0,450],[400,400],[900,430]],[[0,450],[-40,200],[30,-50],[0,-230]],peak,[[30,-50],[300,-80],[650,100],[600,300],[400,400]],[[30,-50],[-200,0],[-600,0],[-600,300],[-200,300],[-40,200]],[[-600,150],[-25,150]],[[-400,0],[-400,300]],[[-500,400],[-720,100],[-650,-350],[-550,-750]]].map(spline);
+near=new Map();for(const l of roads)for(const q of l){const k=Math.round(q[0]/10)+','+Math.round(q[1]/10);if(!near.has(k))near.set(k,[]);near.get(k).push(q)}
 const used=new Set(),key=(x,z)=>Math.round(x/8)+','+Math.round(z/8);
 for(const l of roads){const v=[],u=[],n=[],ix=[];let d=0;l.forEach(([x,z],i)=>{const a=l[Math.max(0,i-1)],b=l[Math.min(l.length-1,i+1)],dx=b[0]-a[0],dz=b[1]-a[1],m=Math.hypot(dx,dz)||1;if(i)d+=Math.hypot(x-l[i-1][0],z-l[i-1][1]);
 for(const s of[-1,1]){const px=x-dz/m*4.5*s,pz=z+dx/m*4.5*s;v.push(px,G(px,pz)+.3,pz);n.push(0,1,0)}u.push(0,d/8,1,d/8);if(i<l.length-1){const k=i*2;ix.push(k,k+1,k+2,k+1,k+3,k+2)}
@@ -167,11 +168,15 @@ inst(box(1,1,1),tower,lots.length,(o,i)=>{const[x,z,w,t]=lots[i];o.position.set(
 const hs=spots(70,180,560,30,300,1.5,20);for(const[geo,mat,y]of[[box(6,3,7),phong(0xe8d8b8),1.5],[new T.ConeGeometry(5.2,2.4,4).rotateY(.785),phong(0x9c3f2a),4.2]])inst(geo,mat,hs.length,(o,i)=>{const[a,b,d]=hs[i];o.position.set(a,b+y,d)});
 for(const[a,,d]of hs)walls.push([a,d,3.8]);
 for(const l of roads)for(let i=0;i<l.length;i+=25){const m=new T.Sprite(sm),x=l[i][0]+6,z=l[i][1];m.position.set(x,G(x,z)+6,z);m.scale.set(4,4,1);world.add(m)}}
-function spawn(){Object.assign(st,{px:0,pz:420,h:0,py:G(0,420),pitch:0});for(const r of racers)r.o=null}
-function roam(dt,dir){st.h+=dir*sens*Math.min(1,st.v/4)*(1.5-Math.min(st.v,90)/90)*dt;st.lean+=(cl(dir*st.v/45,-.3,.3)-st.lean)*4*dt;
+/* ra khỏi đường (hoặc cạ lan can): tụt dần về 40-45 km/h, vặn hết ga cũng không hơn */
+function slow(dt,v0){const top=(43+2*Math.sin(st.t*5))/3.6;if(st.v>top)st.v=Math.max(top,Math.min(st.v,v0)-14*dt)}
+let near=new Map();
+const onRoad=(x,z)=>{const i=Math.round(x/10),j=Math.round(z/10);for(let a=-1;a<2;a++)for(let b=-1;b<2;b++)if((near.get((i+a)+','+(j+b))||[]).some(([px,pz])=>Math.hypot(px-x,pz-z)<5))return true;return false};
+function spawn(){const l=roads[1],i=l?l.findIndex(q=>q[1]<=420):-1,[px,pz]=i<0?[0,420]:l[i],n=i<0?[0,419]:l[i+1];Object.assign(st,{px,pz,h:Math.atan2(n[0]-px,pz-n[1]),py:G(px,pz),pitch:0,steer:0});for(const r of racers)r.o=null}
+function roam(dt,dir,v0){st.h+=dir*sens*Math.min(1,st.v/4)*(1.5-Math.min(st.v,90)/90)*dt;st.lean+=(cl(dir*st.v/45,-.3,.3)-st.lean)*4*dt;
 const sx=Math.sin(st.h),sz=-Math.cos(st.h),x=cl(st.px+sx*st.v*dt,-995,995),z=cl(st.pz+sz*st.v*dt,-995,995);
 if(walls.some(([a,b,r])=>Math.abs(x-a)<r&&Math.abs(z-b)<r)){if(st.v>5)bang(.5);st.v=0}else{st.px=x;st.pz=z}
-const y=G(st.px,st.pz),slope=cl((G(st.px+sx*3,st.pz+sz*3)-y)/3,-.7,.7);st.wet=y<-.2;st.py=Math.max(y,-.7);
+const y=G(st.px,st.pz),slope=cl((G(st.px+sx*3,st.pz+sz*3)-y)/3,-.7,.7);st.wet=y<-.2;st.py=Math.max(y,-.7);if(!onRoad(st.px,st.pz))slow(dt,v0);
 if(st.v>0)st.v=Math.max(0,st.v-slope*5*dt);if(st.wet&&st.v>12)st.v-=(st.v-12)*2*dt;st.pitch+=((st.wet?0:Math.atan(slope))-st.pitch)*6*dt;
 for(const r of racers){let o=r.o;if(!o){const l=roads[R()*roads.length|0];o=r.o={l,i:R()*(l.length-1),d:R()<.5?1:-1};r.v=12+R()*14}
 o.i+=o.d*r.v*dt/3;if(o.i<0||o.i>o.l.length-1){o.d*=-1;o.i=cl(o.i,0,o.l.length-1)}
@@ -402,10 +407,10 @@ st.fuel=cl(st.fuel+(st.boost?-.2:.07)*dt,0,1);if(st.boost&&!st.fuel)turbo();
 st.pop-=dt;const hold=D.on&&duelTick(dt);if(st.run&&!hold){st.t+=dt;let a=-.25-st.v*st.v*.00012;
 if(!K.th||st.dead)a-=st.v*st.v*.0008+(drive?[1.8,0,1.3,1,.75,.55][st.g]*(.4+Math.min(1,st.v*3.6/m5)):0);
 if(K.th&&drive&&st.v<max)a+=acc*(st.v<low?.35:1);if(drive&&st.v>max)a-=4;if(K.br)a-=8;if(K.cr&&K.th&&drive)a+=.4;if(!M.open&&!D.on)race(dt);
-st.v=Math.max(0,st.v+a*dt);if(D.on&&D.t!==null)st.v=Math.max(0,st.v-45*dt);const dir=cl((K.rt?1:0)-(K.lf?1:0)+tilt,-1,1),k=curv(st.s),m=Math.min(1,st.v/4);
-st.dist+=st.v*dt;if(M.open)roam(dt,dir);else{st.psi+=(dir*.8*sens*m-k*Math.min(st.v,35)*.4)*dt;if(!dir)st.psi*=1-1.6*dt;st.psi=cl(st.psi,-.5,.5);
-st.x+=Math.sin(st.psi)*st.v*dt;st.s+=Math.cos(st.psi)*st.v*dt;st.lean+=(cl(dir*st.v/45+k*st.v*st.v/25,-.3,.3)-st.lean)*4*dt;
-const off=Math.abs(st.x)>3.7;st.x=cl(st.x,M.g?-6:-3.5,M.g?6:3.5);if(off&&st.v>17)st.v-=5*dt;
+const v0=st.v;st.v=Math.max(0,st.v+a*dt);if(D.on&&D.t!==null)st.v=Math.max(0,st.v-45*dt);const dir=cl((K.rt?1:0)-(K.lf?1:0)+tilt,-1,1),k=curv(st.s),m=Math.min(1,st.v/4);
+st.dist+=st.v*dt;if(M.open)roam(dt,dir,v0);else{st.steer=(st.steer||0)+(dir-(st.steer||0))*Math.min(1,10*dt);st.psi=cl(st.psi+(st.steer*1.5*sens*m*(1-Math.min(st.v,90)/300)-k*st.v*Math.cos(st.psi))*dt,-1.2,1.2);
+st.x+=Math.sin(st.psi)*st.v*dt;st.s+=Math.cos(st.psi)*st.v*dt;st.lean+=(cl(st.steer*st.v/45,-.3,.3)-st.lean)*4*dt;
+const lim=M.g?6:3.5;st.off_=Math.abs(st.x)>(M.g?3.65:lim);st.x=cl(st.x,-lim,lim);if(st.off_)slow(dt,v0);
 if(!D.on&&st.s>=4200){st.s=60;grid();for(const q of racers)q.s+=60}}}
 if(!K.th)st.off=st.th?0:(st.off??9)+dt;
 if(K.th&&!st.th&&(st.g==0||st.g==2)&&(st.off??9)<.45&&st.run)st.wt=1.4;st.th=!!K.th;
