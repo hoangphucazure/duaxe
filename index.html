@@ -61,7 +61,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <button id="go">Nổ máy (chạy chơi)</button>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@5.15.2/dist/mqtt.min.js"></script>
 <script>
 const $=i=>document.getElementById(i),T=THREE,R=Math.random,cl=(v,a,b)=>Math.max(a,Math.min(b,v));
 const ren=new T.WebGLRenderer({canvas:$('c'),antialias:true});ren.setPixelRatio(Math.min(devicePixelRatio,1.5));
@@ -265,13 +265,13 @@ const mute=()=>{st.mute=!st.mute;$('mute').textContent='Âm thanh: '+(st.mute?'t
 $('mute').onclick=e=>{mute();e.target.blur()};
 $('go').onclick=()=>{leave();Object.assign(st,{s:0,x:1.8,psi:0,v:0,dist:0,g:1,fuel:1,boost:false,run:true,t:0,dead:false});spawn();$('eng').textContent='Tắt máy';$('tb').classList.remove('on');grid();$('menu').style.display='none';sound()};
 
-/* ===== đua 1 vs 1 (nối trực tiếp hai máy bằng PeerJS/WebRTC) ===== */
-const PRE='duongdeovui-',START=10,D={peer:null,conn:null,host:false,on:false,end:0,go:0,t:null,ft:null,seen:0,rtt:0,sent:0,timer:0,cfg:null};
+/* ===== đua 1 vs 1 (tin nhắn đi qua máy chủ MQTT công cộng, không cần hai máy nối thẳng) ===== */
+const PRE='duongdeovui/v2/',BROKERS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'],START=10,D={peer:null,conn:null,host:false,on:false,end:0,go:0,t:null,ft:null,seen:0,rtt:0,sent:0,timer:0,cfg:null};
 const foe=mkBike(0x00d8ff);foe.q.visible=false;
 const tag=new T.Sprite(new T.SpriteMaterial({map:tex(256,64,c=>{c.fillStyle='#35e0ff';c.font='bold 36px sans-serif';c.textAlign='center';c.fillText('ĐỐI THỦ',128,44)}),transparent:true,depthWrite:false}));
 tag.position.y=2.3;tag.scale.set(2.4,.6,1);foe.q.add(tag);
 const note=t=>{$('net').textContent=t},num=v=>Number.isFinite(v),secs=t=>t.toFixed(2)+' giây';
-const send=m=>{if(D.conn&&D.conn.open)D.conn.send(m)};
+const send=m=>{if(D.peer&&D.conn)D.peer.publish(D.out,JSON.stringify(D.host?m:{...m,id:D.id}),{qos:m.k=='st'?0:1})};
 MAPS.forEach((m,i)=>{if(!m.open)$('trk').add(new Option(m.n,i))});
 function gate(s,label){const flag=tex(512,96,c=>{for(let i=0;i<32;i++)for(let j=0;j<6;j++){c.fillStyle=(i+j)%2?'#111':'#eee';c.fillRect(i*16,j*16,16,16)}c.fillStyle='#c2410c';c.fillRect(120,16,272,64);c.fillStyle='#fff';c.font='bold 44px sans-serif';c.textAlign='center';c.fillText(label,256,64)});
 const G0=new T.Group(),mat=new T.MeshBasicMaterial({map:flag,side:2}),post=new T.MeshBasicMaterial({color:0xeeeeee});
@@ -296,7 +296,7 @@ $('cd').textContent=left>0?Math.ceil(left/1000):left>-900?'CHẠY!':'';
 if(D.t===null&&st.s>=D.end){D.t=Math.max(0,now-D.go)/1000;send({k:'fin',t:D.t});result();D.timer=setTimeout(()=>result(true),60000)}
 foe.ts+=foe.v*dt;const f=Math.min(1,8*dt);foe.s+=foe.v*dt+(foe.ts-foe.s-foe.v*dt)*f;foe.x+=(foe.tx-foe.x)*f;
 const q=at(foe.s,foe.x);foe.q.position.set(q.x,ht(foe.s),q.z);foe.q.rotation.set(0,-q.h,0);foe.f.scale.setScalar(R()<.2?.5:.01);
-if(now-D.sent>50){D.sent=now;send({k:'st',s:st.s,x:st.x,v:D.t===null?st.v:0})}
+if(now-D.sent>66){D.sent=now;send({k:'st',s:st.s,x:st.x,v:D.t===null?st.v:0})}
 return left>0}
 function duelHud(){const gap=st.s-foe.s,t=D.t??Math.max(0,performance.now()-D.go)/1000;
 return `Còn <b>${Math.max(0,D.end-st.s)|0} m</b> · ${t.toFixed(1)}s · ${D.ft!==null?'Đối thủ đã về đích':gap>=0?'Dẫn '+(gap|0)+' m':'Kém '+(-gap|0)+' m'}`}
@@ -304,36 +304,46 @@ return `Còn <b>${Math.max(0,D.end-st.s)|0} m</b> · ${t.toFixed(1)}s · ${D.ft!
 function onData(m){if(!m||typeof m!='object')return;D.seen=performance.now();
 if(m.k=='ping')send({k:'pong',t:m.t});
 else if(m.k=='pong'&&num(m.t))D.rtt=performance.now()-m.t;
-else if(m.k=='go'&&!D.host)startRace(m);
+else if(m.k=='go'&&!D.host&&m.n!==D.lastN){D.lastN=m.n;startRace(m)}
 else if(m.k=='st'&&D.on&&[m.s,m.x,m.v].every(num)){foe.ts=m.s;foe.tx=cl(m.x,-6,6);foe.v=cl(m.v,0,160)}
 else if(m.k=='fin'&&D.on&&num(m.t)){D.ft=m.t;result()}
-else if(m.k=='again'&&D.host){$('rt2').textContent+=' · Đối thủ muốn đua lại!'}
-else if(m.k=='full'){leave();note('Phòng đã đủ 2 người.')}}
-function wire(c){D.conn=c;
-c.on('open',()=>{D.seen=performance.now();note(D.host?'Đối thủ đã vào phòng. Chọn đường rồi bấm Xuất phát.':'Đã vào phòng. Chờ chủ phòng bấm Xuất phát…');$('start').disabled=!D.host});
-c.on('data',onData);c.on('close',()=>lost(c));c.on('error',()=>lost(c))}
-function lost(c){if(D.conn!==c)return;D.conn=null;if(!D.host){leave();note('Mất kết nối với chủ phòng.');return}
+else if(m.k=='again'&&D.host){$('rt2').textContent+=' · Đối thủ muốn đua lại!'}}
+function lost(){if(!D.conn)return;D.conn=null;if(!D.host){leave();note('Mất kết nối với chủ phòng.');return}
 if(D.on)endRace();$('start').disabled=true;note('Đối thủ đã rời phòng. Đang chờ người mới…')}
-setInterval(()=>{const c=D.conn;if(!c||!c.open)return;send({k:'ping',t:performance.now()});if(performance.now()-D.seen>15000){c.close();lost(c)}},1000);
-function leave(){const p=D.peer;D.peer=D.conn=null;if(p)p.destroy();if(D.on)endRace();$('lobby').hidden=false;$('code').hidden=$('opts').hidden=$('leave').hidden=true;$('start').disabled=true;note('')}
-function failed(p,e){if(D.peer!==p)return;const t=e&&e.type;
-if(D.conn&&D.conn.open&&(t=='network'||t=='server-error'||t=='socket-error'||t=='socket-closed'))return; /* đã nối trực tiếp thì không cần máy chủ nữa */
-leave();note(t=='peer-unavailable'?'Không tìm thấy phòng này.':'Không kết nối được. Kiểm tra mạng rồi thử lại.')}
-function room(host,code){if(!window.Peer){note('Không tải được thư viện kết nối. Kiểm tra mạng rồi tải lại trang.');return}
-leave();D.host=host;
-if(host){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';code=Array.from({length:5},()=>A[R()*A.length|0]).join('')}
-const p=D.peer=host?new Peer(PRE+code):new Peer();
-$('lobby').hidden=true;$('leave').hidden=false;note('Đang kết nối…');
-p.on('open',()=>{if(D.peer!==p)return;if(host){$('code').textContent=code;$('code').hidden=$('opts').hidden=false;note('Gửi mã này cho bạn bè để vào phòng.')}
-else{wire(p.connect(PRE+code,{reliable:true}));setTimeout(()=>{if(D.peer===p&&!(D.conn&&D.conn.open)){leave();note('Không nối được tới chủ phòng. Thử đổi sang mạng Wi-Fi khác.')}},15000)}});
-p.on('connection',c=>{if(!D.host||D.peer!==p){c.close();return}if(D.conn){c.on('open',()=>{c.send({k:'full'});setTimeout(()=>c.close(),500)});return}wire(c)});
-p.on('error',e=>{if(host&&e.type=='unavailable-id'&&D.peer===p)room(true);else failed(p,e)})}
+setInterval(()=>{if(!D.conn)return;send({k:'ping',t:performance.now()});if(performance.now()-D.seen>20000)lost()},1000);
+function leave(){const p=D.peer;if(p){send({k:'bye'});p.end()}D.peer=D.conn=null;clearInterval(D.hello);if(D.on)endRace();$('lobby').hidden=false;$('code').hidden=$('opts').hidden=$('leave').hidden=true;$('start').disabled=true;note('')}
+function onRoom(p,code,m){const say=o=>p.publish(D.out,JSON.stringify(o),{qos:1});
+if(D.host){if(typeof m.id!='string')return;
+if(m.k=='hello'){if(D.conn&&D.conn!==m.id){say({k:'full',id:m.id});return}
+if(!D.conn){D.conn=m.id;D.seen=performance.now();$('start').disabled=false;note('Đối thủ đã vào phòng. Chọn đường rồi bấm Xuất phát.')}say({k:'welcome',id:m.id});return}
+if(m.id!==D.conn)return}
+else{if(m.k=='welcome'||m.k=='full'){if(m.id!==D.id||D.conn)return;
+if(m.k=='full'){leave();note('Phòng đã đủ 2 người.');return}
+clearInterval(D.hello);D.conn=true;D.seen=performance.now();note('Đã vào phòng. Chờ chủ phòng bấm Xuất phát…');return}
+if(!D.conn)return}
+if(m.k=='bye')lost();else onData(m)}
+/* i = máy chủ trung gian; ký tự đầu của mã phòng cho biết phòng nằm ở máy chủ nào */
+function connect(code,i){const base=PRE+code+'/';D.out=base+(D.host?'h':'g');const inbox=base+(D.host?'g':'h');
+const p=D.peer=mqtt.connect(BROKERS[i],{clientId:'ddv_'+D.id,connectTimeout:8000,reconnectPeriod:2000,queueQoSZero:false});let up=false;
+const fail=()=>{if(D.peer!==p||up)return;D.peer=null;p.end(true);
+if(D.host&&i+1<BROKERS.length)room(true,null,i+1);else{leave();note('Không kết nối được tới máy chủ phòng. Kiểm tra mạng rồi thử lại.')}};
+p.on('error',fail);p.on('close',fail);
+p.on('connect',()=>{if(D.peer!==p)return;p.subscribe(inbox,{qos:1},err=>{if(D.peer!==p||up)return;if(err){fail();return}up=true;
+if(D.host){$('code').textContent=code;$('code').hidden=$('opts').hidden=false;note('Gửi mã này cho bạn bè, rồi giữ game đang mở.')}
+else{let n=0;const hi=()=>{if(++n>20){leave();note('Không thấy chủ phòng. Kiểm tra mã, và chủ phòng phải đang mở game.');return}p.publish(D.out,JSON.stringify({k:'hello',id:D.id}),{qos:1})};hi();D.hello=setInterval(hi,1000)}})});
+p.on('message',(t,buf)=>{if(D.peer!==p||t!==inbox)return;let m;try{m=JSON.parse(buf.toString())}catch(e){return}if(m&&typeof m=='object')onRoom(p,code,m)})}
+function room(host,code,i=0){if(!window.mqtt){note('Không tải được thư viện kết nối. Kiểm tra mạng rồi tải lại trang.');return}
+leave();D.host=host;D.id=Math.random().toString(36).slice(2,10);
+if(host){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';code=(i+2)+Array.from({length:4},()=>A[R()*A.length|0]).join('')}
+else{i=+code[0]-2;if(!BROKERS[i]){note('Không tìm thấy phòng này. Kiểm tra lại mã.');return}}
+$('lobby').hidden=true;$('leave').hidden=false;note('Đang kết nối…');connect(code,i)}
+addEventListener('pagehide',leave);
 $('host').onclick=()=>room(true);
 $('enter').onclick=()=>{const c=$('join').value.trim().toUpperCase();if(c.length!=5){note('Mã phòng gồm 5 ký tự.');return}room(false,c)};
 $('join').onkeydown=e=>{if(e.key=='Enter')$('enter').onclick()};
 $('leave').onclick=leave;$('quit').onclick=leave;
-function hostStart(){if(!D.host||!D.conn||!D.conn.open)return;const c={k:'go',trk:+$('trk').value,len:+$('len').value,day:+$('lit').value};send(c);
-$('start').disabled=true;setTimeout(()=>{$('start').disabled=!(D.conn&&D.conn.open);if(D.conn&&D.conn.open)startRace(c)},Math.min(D.rtt/2,500))} /* chờ nửa độ trễ để hai bên xuất phát cùng lúc */
+function hostStart(){if(!D.host||!D.conn)return;const c={k:'go',n:Date.now(),trk:+$('trk').value,len:+$('len').value,day:+$('lit').value};send(c);
+$('start').disabled=true;setTimeout(()=>{$('start').disabled=!D.conn;if(D.conn)startRace(c)},Math.min(D.rtt/2,500))} /* chờ nửa độ trễ để hai bên xuất phát cùng lúc */
 $('start').onclick=hostStart;
 $('again').onclick=e=>{e.target.blur();if(D.host){e.target.disabled=true;hostStart()}else{send({k:'again'});e.target.disabled=true;e.target.textContent='Đã gửi lời mời'}};
 
