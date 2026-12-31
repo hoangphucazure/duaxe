@@ -26,7 +26,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #shift button:active{background:#f0a53c}
 #shift i{width:12px;height:36px;background:linear-gradient(90deg,#6b717b,#e8edf5,#6b717b);position:relative}
 #shift i::after{content:"";position:absolute;left:-7px;top:5px;width:20px;height:20px;border-radius:50%;background:#444;border:3px solid #d5dae2}
-#side{position:fixed;z-index:4;right:12px;top:calc(10px + env(safe-area-inset-top));display:grid;gap:6px;width:170px;font-size:12px}
+#side{position:fixed;z-index:4;right:12px;top:calc(10px + env(safe-area-inset-top));display:grid;gap:6px;width:170px;justify-items:end;font-size:12px}
+#panel{display:grid;gap:6px;width:100%;max-height:calc(100dvh - 70px);overflow:auto}#panel[hidden]{display:none}
 #side button,#side label{padding:7px 10px;border-radius:8px;border:1px solid #fff3;background:#000c;color:var(--fg);font:12px inherit}
 #side input{width:100%;accent-color:#f0a53c}
 #br{border-radius:10px;border:2px solid #aab0b8;background:repeating-linear-gradient(#2a2d33 0 6px,#111 6px 10px)}#br.on{background:#8a3d26}
@@ -47,9 +48,9 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 <button class="b r2 y2" id="po">Nẹt pô</button><button class="b r y2" id="tb">Turbo</button>
 <button class="b r2 y" id="br">Phanh</button><button class="b r y" id="th">Ga</button>
 <div id="shift"><button id="sd">▼ Mũi</button><i></i><button id="su">▲ Gót</button></div>
-<div id="side"><button id="mute">Âm thanh: bật</button><button id="eng">Tắt máy</button><button id="tilt">Nghiêng để cua: tắt</button><button id="map"></button><button id="sky">Trời: đêm mưa</button><label>Độ nhạy lái <b id="sv">100%</b><input id="sens" type="range" min="40" max="250" step="10" value="100"></label></div>
+<div id="side"><button id="menubtn" aria-expanded="false" aria-controls="panel">⚙ Cài đặt ▾</button><div id="panel" hidden><button id="mute">Âm thanh: bật</button><button id="eng">Tắt máy</button><button id="tilt">Nghiêng để cua: tắt</button><button id="map"></button><button id="sky">Trời: đêm mưa</button><label>Độ nhạy lái <b id="sv">100%</b><input id="sens" type="range" min="40" max="250" step="10" value="100"></label></div></div>
 <div id="cd"></div><div id="res" hidden><h2 id="rt1"></h2><p id="rt2"></p><div class="row"><button id="again">Đua lại</button><button id="quit">Thoát phòng</button></div></div>
-<div id="menu"><h1>Đường đèo vui</h1>
+<div id="menu"><h1>Hoàng Phúc VIP</h1>
 <div id="duel"><b>Đua 1 vs 1</b>
 <div class="row" id="lobby"><button id="host">Tạo phòng</button><input id="join" maxlength="5" placeholder="MÃ PHÒNG" autocomplete="off"><button id="enter">Vào phòng</button></div>
 <div id="code" hidden></div>
@@ -429,4 +430,8 @@ st.warn=(st.warn||0)-dt;const hud=st.warn>0?'Bóp côn rồi mới sang số':D.
 const gs=['1','N',2,3,4,5].map((n,i)=>`<i class="${i==st.g?'on':''}">${n}</i>`).join('')+` Turbo ${st.fuel*100|0}%`;if(gs!=shown)$('gear').innerHTML=shown=gs;
 far.position.set(p.x,ht(st.s),p.z);if(M.open)far.visible=false;water.position.x=p.x;water.position.z=p.z;bike();M.open?openMap():minimap();ren.render(sc,cam)}
 requestAnimationFrame(frame);
+{const b=document.getElementById('menubtn'),p=document.getElementById('panel'),open=v=>{p.hidden=!v;b.setAttribute('aria-expanded',v);b.textContent='⚙ Cài đặt '+(v?'▴':'▾')};
+b.onclick=()=>{open(p.hidden);b.blur()};
+addEventListener('pointerdown',e=>{if(!e.target.closest('#side'))open(false)},true);
+addEventListener('keydown',e=>{if(e.key==='Escape')open(false)})}
 </script></body></html>
